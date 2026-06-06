@@ -1,0 +1,90 @@
+# Default targets — generic macOS only.
+#
+# DO NOT add personal paths here. Personal customizations go in
+# ~/.disk-monitor/targets.local.yaml (see CONFIG.md).
+#
+# An entry here must apply to a default macOS install or a widely-used app.
+
+- id: claude_vm_bundles
+  path: "~/Library/Application Support/Claude/vm_bundles"
+  min_size_gb: 1
+  stale_days: 14
+  action: rm_rf
+  reason: "Claude Desktop's local Linux VM — re-downloads on next use"
+  process_check: ["Claude"]
+
+- id: docker_install_leftovers
+  path: "~/Library/Application Support/com.docker.install"
+  min_size_gb: 0.5
+  action: rm_rf
+  reason: "Docker installer leftovers — only needed during install"
+
+- id: sleepimage
+  path: "/private/var/vm/sleepimage"
+  min_size_gb: 1
+  action: rm
+  reason: "macOS sleep image — regenerates automatically on next sleep"
+
+- id: chrome_cache
+  path: "~/Library/Caches/Google"
+  min_size_gb: 2
+  action: rm_rf
+  reason: "Chrome HTTP/disk cache — rebuilds as you browse"
+
+- id: brave_cache
+  path: "~/Library/Caches/BraveSoftware"
+  min_size_gb: 1
+  action: rm_rf
+  reason: "Brave HTTP/disk cache — rebuilds as you browse"
+
+- id: homebrew_cleanup
+  path: "~/Library/Caches/Homebrew"
+  min_size_gb: 0.5
+  action: shell
+  command: "brew cleanup -s"
+  reason: "Old formula downloads and cached bottles"
+
+- id: trash
+  path: "~/.Trash"
+  min_size_gb: 1
+  action: empty_dir
+  reason: "Items in Trash"
+
+- id: xcode_derived_data
+  path: "~/Library/Developer/Xcode/DerivedData"
+  min_size_gb: 1
+  action: rm_rf
+  reason: "Xcode build cache — rebuilds on next build"
+
+- id: xcode_ios_device_support
+  path: "~/Library/Developer/Xcode/iOS DeviceSupport"
+  min_size_gb: 2
+  action: rm_rf
+  reason: "Old iOS debug symbol caches — Xcode re-downloads as needed"
+
+- id: ios_device_backups
+  path: "~/Library/Application Support/MobileSync/Backup"
+  min_size_gb: 2
+  action: alert_only
+  reason: "iOS device backups — IRREPLACEABLE user data; never auto-deleted"
+
+- id: pnpm_store
+  path: "~/Library/pnpm/store"
+  min_size_gb: 2
+  action: shell
+  command: "pnpm store prune"
+  reason: "pnpm content-addressed store — prune drops unreferenced packages"
+
+- id: chrome_profiles
+  type: browser_profiles
+  base: "~/Library/Application Support/Google/Chrome"
+  local_state: "~/Library/Application Support/Google/Chrome/Local State"
+  per_profile_gb: 1
+  action: alert_only
+
+- id: brave_profiles
+  type: browser_profiles
+  base: "~/Library/Application Support/BraveSoftware/Brave-Browser"
+  local_state: "~/Library/Application Support/BraveSoftware/Brave-Browser/Local State"
+  per_profile_gb: 1
+  action: alert_only

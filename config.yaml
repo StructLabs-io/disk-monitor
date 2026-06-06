@@ -1,0 +1,16 @@
+# Default behavioural config. Override via ~/.disk-monitor/config.local.yaml.
+
+# Free-space threshold (GB) below which scans flag URGENT and force a notification
+critical_free_gb: 10
+
+# Per-item cooldown after "[s]kip" — hours before the same finding re-notifies
+skip_cooldown_hours: 24
+
+# Per-item snooze after "[n]ever" — days before the same finding can reappear
+never_snooze_days: 30
+
+# Hours between repeated notifications for the same finding (browser alerts use this)
+notify_cooldown_hours: 24
+
+# Stale-detection mode: "mtime_newest" (newest child mtime) or "mtime_root" (just the dir's own mtime)
+stale_mode: mtime_newest

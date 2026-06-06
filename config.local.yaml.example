@@ -1,0 +1,11 @@
+# Personal config overrides.
+#
+# Copy this file to ~/.disk-monitor/config.local.yaml and edit. Anything here
+# overrides keys in config.yaml.
+#
+# This file is gitignored.
+
+# critical_free_gb: 20         # Be louder if free space drops below 20 GB
+# skip_cooldown_hours: 72      # Don't nag me about skipped items for 3 days
+# never_snooze_days: 90        # "Never" means 90 days, not 30
+# notify_cooldown_hours: 48    # At most one notification per finding every 2 days
