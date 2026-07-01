@@ -14,3 +14,10 @@ notify_cooldown_hours: 24
 
 # Stale-detection mode: "mtime_newest" (newest child mtime) or "mtime_root" (just the dir's own mtime)
 stale_mode: mtime_newest
+
+# When free space drops below critical_free_gb, let a scan delegate an
+# auto-safe sweep to review.py (deletes ONLY targets flagged `auto_safe` and
+# not `locked`). The daily io.disk-monitor.autosafe LaunchAgent runs the same
+# sweep on a schedule regardless of this flag. Set false to disable the
+# critical-triggered sweep and rely on the daily job / manual disk-review only.
+auto_safe_on_critical: true

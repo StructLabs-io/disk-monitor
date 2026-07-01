@@ -43,6 +43,12 @@ never_snooze_days: 30
 # finding (browser profile alerts use this)
 notify_cooldown_hours: 24
 
+# When free space is below critical_free_gb, let a scan delegate an auto-safe
+# sweep to review.py (deletes only targets flagged `auto_safe` and not
+# `locked`). The daily io.disk-monitor.autosafe LaunchAgent runs the same
+# sweep regardless. Set false to rely on the daily job / manual review only.
+auto_safe_on_critical: true
+
 # Path to the local override file (default below; rarely overridden)
 local_state_dir: ~/.disk-monitor
 ```
@@ -62,7 +68,27 @@ Each target is a YAML object. Required fields depend on `type`.
   command: "brew cleanup -s"         # required when action == shell
   reason: "Why this is safe to clear" # shown in review prompt
   process_check: ["Claude"]          # optional: pgrep names; if running, target is "locked"
+  short: "Claude VM"                 # optional: compact label for the ranked notification line
+  auto_safe: true                    # optional: eligible for the non-interactive auto-safe sweep
 ```
+
+### Glob target (many matching paths, summed)
+
+```yaml
+- id: browser_code_sign_clones
+  type: glob
+  path: "/private/var/folders/*/*/X/*.code_sign_clone"   # shell-style glob
+  min_size_gb: 0.5                   # flag only if the SUM of matches ≥ this
+  action: shell
+  command: "rm -rf /private/var/folders/*/*/X/*.code_sign_clone"
+  reason: "Delete only when Chrome/Brave is not running"
+  process_check: ["Google Chrome", "Brave Browser"]  # locked while a browser is live
+  short: "code-sign clones"
+```
+
+A glob target expands to all matching paths, sums their size into one finding,
+and (via `process_check`) marks itself `locked` whenever a matching process is
+running. Use `action: shell` with a glob `rm -rf` so every match is removed.
 
 ### Browser-profile target
 
@@ -86,6 +112,32 @@ The scanner reads each profile's friendly name from the `Local State` JSON so al
 | `empty_dir` | deletes children of `path`, keeps `path` itself | for Trash |
 | `shell` | runs `command` as a shell command | use sparingly; trusts the command |
 | `alert_only` | notification only, never proposed for deletion | for things you should never auto-delete (iOS backups) or anything risky (browser profiles) |
+
+## Auto-safe self-heal
+
+Targets flagged `auto_safe: true` are eligible for a **non-interactive sweep**
+that deletes them without a prompt — only ever the unambiguously-regenerating
+caches (Homebrew, npm, Codex/HF/puppeteer/node-gyp caches, the stale Claude
+Desktop updater). A finding is swept only when **all** hold: `auto_safe` is set,
+it is **not** `locked` (no owning process running), and its action is not
+`alert_only`.
+
+Never mark `auto_safe`: the Claude VM bundle, browser profiles, browser
+code-sign clones, the sleep image, iOS backups, Xcode DeviceSupport — anything
+holding regenerable-only-at-cost or irreplaceable data. Those stay alert-only or
+manual-review.
+
+Run it manually:
+
+```bash
+disk-autosafe --dry-run   # print what WOULD be deleted, delete nothing
+disk-autosafe             # delete all unlocked auto_safe findings
+```
+
+It also runs on a schedule (the daily `io.disk-monitor.autosafe` LaunchAgent)
+and is triggered by a scan when free space drops below `critical_free_gb`
+(unless `auto_safe_on_critical: false`). Deletions are logged to
+`history.log` with an `AUTOSAFE` tag.
 
 ## Privacy guarantees
 

@@ -11,6 +11,7 @@
   stale_days: 14
   action: rm_rf
   reason: "Claude Desktop's local Linux VM — re-downloads on next use"
+  short: "Claude VM"
   process_check: ["Claude"]
 
 - id: docker_install_leftovers
@@ -18,24 +19,28 @@
   min_size_gb: 0.5
   action: rm_rf
   reason: "Docker installer leftovers — only needed during install"
+  short: "Docker installer"
 
 - id: sleepimage
   path: "/private/var/vm/sleepimage"
   min_size_gb: 1
   action: rm
   reason: "macOS sleep image — regenerates automatically on next sleep"
+  short: "sleep image"
 
 - id: chrome_cache
   path: "~/Library/Caches/Google"
   min_size_gb: 2
   action: rm_rf
   reason: "Chrome HTTP/disk cache — rebuilds as you browse"
+  short: "Chrome cache"
 
 - id: brave_cache
   path: "~/Library/Caches/BraveSoftware"
   min_size_gb: 1
   action: rm_rf
   reason: "Brave HTTP/disk cache — rebuilds as you browse"
+  short: "Brave cache"
 
 - id: homebrew_cleanup
   path: "~/Library/Caches/Homebrew"
@@ -43,30 +48,102 @@
   action: shell
   command: "brew cleanup -s"
   reason: "Old formula downloads and cached bottles"
+  short: "Homebrew"
+  auto_safe: true
+
+# --- Developer / tooling caches (regenerate on demand) ---
+
+- id: codex_runtimes
+  path: "~/.cache/codex-runtimes"
+  min_size_gb: 0.5
+  action: rm_rf
+  reason: "Codex runtime cache — regenerates on next Codex use"
+  short: "codex-runtimes"
+  auto_safe: true
+
+- id: huggingface_cache
+  path: "~/.cache/huggingface"
+  min_size_gb: 0.5
+  action: rm_rf
+  reason: "Hugging Face model/dataset cache — re-downloads models on demand"
+  short: "huggingface"
+  auto_safe: true
+
+- id: puppeteer_cache
+  path: "~/.cache/puppeteer"
+  min_size_gb: 0.2
+  action: rm_rf
+  reason: "Puppeteer browser downloads — re-fetched on next install"
+  short: "puppeteer"
+  auto_safe: true
+
+- id: node_gyp_cache
+  path: "~/Library/Caches/node-gyp"
+  min_size_gb: 0.1
+  action: rm_rf
+  reason: "node-gyp header cache — re-downloaded on native module rebuilds"
+  short: "node-gyp"
+  auto_safe: true
+
+- id: npm_cache
+  path: "~/.npm/_cacache"
+  min_size_gb: 0.5
+  action: shell
+  command: "npm cache clean --force"
+  reason: "npm content-addressable cache — rebuilt on next install"
+  short: "npm cache"
+  auto_safe: true
+
+- id: claude_desktop_updater
+  path: "~/Library/Caches/com.anthropic.claudefordesktop.ShipIt"
+  min_size_gb: 0.2
+  action: rm_rf
+  reason: "Stale Claude Desktop (ShipIt) updater cache — safe to remove"
+  short: "Claude updater"
+  auto_safe: true
+
+# --- Browser code-sign clones (glob; safe to delete ONLY when browser is quit) ---
+# macOS clones a signed browser bundle here while it runs. Deleting a live
+# clone can crash the browser, so this is locked whenever Chrome/Brave is up
+# and is NEVER auto_safe — manual delete via disk-review only, browser closed.
+
+- id: browser_code_sign_clones
+  type: glob
+  path: "/private/var/folders/*/*/X/*.code_sign_clone"
+  min_size_gb: 0.5
+  action: shell
+  command: "rm -rf /private/var/folders/*/*/X/*.code_sign_clone"
+  reason: "Browser code-sign clones — delete only when Chrome/Brave is NOT running"
+  short: "code-sign clones"
+  process_check: ["Google Chrome", "Brave Browser"]
 
 - id: trash
   path: "~/.Trash"
   min_size_gb: 1
   action: empty_dir
   reason: "Items in Trash"
+  short: "Trash"
 
 - id: xcode_derived_data
   path: "~/Library/Developer/Xcode/DerivedData"
   min_size_gb: 1
   action: rm_rf
   reason: "Xcode build cache — rebuilds on next build"
+  short: "Xcode DerivedData"
 
 - id: xcode_ios_device_support
   path: "~/Library/Developer/Xcode/iOS DeviceSupport"
   min_size_gb: 2
   action: rm_rf
   reason: "Old iOS debug symbol caches — Xcode re-downloads as needed"
+  short: "iOS DeviceSupport"
 
 - id: ios_device_backups
   path: "~/Library/Application Support/MobileSync/Backup"
   min_size_gb: 2
   action: alert_only
   reason: "iOS device backups — IRREPLACEABLE user data; never auto-deleted"
+  short: "iOS backups"
 
 - id: pnpm_store
   path: "~/Library/pnpm/store"
@@ -74,6 +151,7 @@
   action: shell
   command: "pnpm store prune"
   reason: "pnpm content-addressed store — prune drops unreferenced packages"
+  short: "pnpm store"
 
 - id: chrome_profiles
   type: browser_profiles

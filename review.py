@@ -84,7 +84,58 @@ def execute(finding: dict) -> tuple[bool, str]:
         return False, f"{type(e).__name__}: {e}"
 
 
+def run_auto_safe(dry_run: bool) -> int:
+    """Non-interactive sweep: delete only findings flagged auto_safe and
+    not locked. `--dry-run` prints what WOULD be deleted without touching it.
+
+    Wired to a daily LaunchAgent (io.disk-monitor.autosafe) and also invoked
+    by scan.py when free space is critical.
+    """
+    state = load_json(STATE_FILE, {})
+    findings = state.get("findings", [])
+    candidates = [
+        f for f in findings
+        if f.get("auto_safe")
+        and not f.get("locked")
+        and f.get("action") not in (None, "alert_only")
+    ]
+    if not candidates:
+        print("auto-safe: nothing to sweep (no unlocked auto_safe findings)")
+        return 0
+
+    if dry_run:
+        total = sum(f["size"] for f in candidates) / 1024 ** 3
+        print(f"auto-safe DRY-RUN — {len(candidates)} item(s), ~{total:.2f} GB:")
+        for f in candidates:
+            print(f"  WOULD delete {f['id']} (~{f['size']/1024**3:.2f} GB) — {f['path']}")
+        skipped = [f for f in findings if f not in candidates
+                   and f.get("action") != "alert_only"]
+        for f in skipped:
+            why = "locked" if f.get("locked") else "not auto_safe"
+            print(f"  keep    {f['id']} ({why})")
+        return 0
+
+    reclaimed = 0
+    for f in candidates:
+        size_gb = f["size"] / 1024 ** 3
+        ok, msg = execute(f)
+        ts = time.strftime("%Y-%m-%dT%H:%M:%S")
+        if ok:
+            reclaimed += f["size"]
+            print(f"[auto-safe] ✓ {f['id']} — reclaimed ~{size_gb:.2f} GB")
+            log_history(f"{ts} AUTOSAFE {f['id']} {size_gb:.2f}GB {f['path']}")
+        else:
+            print(f"[auto-safe] ✗ {f['id']}: {msg}")
+            log_history(f"{ts} FAILED   {f['id']} {f['path']} :: {msg}")
+    print(f"auto-safe reclaimed ~{reclaimed/1024**3:.2f} GB")
+    return 0
+
+
 def main() -> int:
+    args = sys.argv[1:]
+    if "--auto-safe" in args:
+        return run_auto_safe(dry_run="--dry-run" in args)
+
     if not STATE_FILE.exists():
         print("No scan results yet. Run: disk-monitor-scan")
         return 0
